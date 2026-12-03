@@ -47,6 +47,28 @@ los datos válidos.
 Explica cómo lo resolverías y aporta el SQL necesario. Adicionalmente,
 ¿crees que la tabla tiene algún error de diseño? De ser así, ¿cómo la mejorarías?
 
+Antes de empezar a borrar haria una copia de seguridad de la tabla en este caso. Me la descargaria en mi local y empezaria ahi a hacer las pruebas oportunas.
+Miraria cuantos duplicados hay con esta consulta:
+
+SELECT Shared_id,COUNT(*)   AS total,MIN(Horas) AS min_horas,MAX(Horas) AS max_horas, MAX(ID)    AS id_a_conservar FROM IMPUTACION GROUP BY Shared_id HAVING COUNT(*) > 1;
+
+Para borrar lo que me fijaria seria en el id, ya que hemos dicho que nos tenemos que quedar con el mas nuevo. Entonces para borrar miraria el mismo Shared_id y borraria el id mas bajo.
+DELETE i
+FROM IMPUTACION i
+INNER JOIN (
+    SELECT Shared_id, MAX(ID) AS id_a_conservar
+    FROM IMPUTACION
+    GROUP BY Shared_id
+    HAVING COUNT(*) > 1
+) d ON i.Shared_id = d.Shared_id
+WHERE i.ID < d.id_a_conservar;
+
+y luego tiraria la consulta de antes para ver si quedan repetidos.
+
+El error que veo es  que Shared_id debería ser único y solo tiene un índice normal. Con una restricción UNIQUE, la base de datos habría impedido los duplicados aunque el código fallara.
+
+
+
 
 -----------------------------------------------------
 ### Pregunta 2: Optimización de una consulta
@@ -89,3 +111,15 @@ LIMIT  1000;
 Describe brevemente cómo optimizarías la consulta, qué cosas consideras que
 deberían cambiarse y qué índices añadirías a las tablas que intervienen en la
 misma (si consideras que habría que añadir alguno).
+
+
+Primero ejecutaría un EXPLAIN para ver qué partes de la consulta están tardando más. Después revisaría si realmente necesitamos el DISTINCT, corregiría el GROUP BY, quitaría el UPPER() si no es necesario y comprobaría si los OR y los JOIN están afectando al rendimiento o duplicando registros.
+También revisaría los índices existentes y añadiría los que falten para agilizar las búsquedas.
+Estos son algunos de los indices que utilizaria:
+CREATE INDEX idx_c_f ON TABLE_C (field_3874);
+CREATE INDEX idx_c_d ON TABLE_C (field_3873);
+CREATE INDEX idx_e_f ON TABLE_E (field_4024);
+CREATE INDEX idx_h   ON TABLE_H (field_4785, field_4786);
+CREATE INDEX idx_a   ON TABLE_A (field_4052, field_4307, field_4302);
+CREATE INDEX idx_b   ON TABLE_B (field_4302);
+Por último, volvería a comprobar el rendimiento y verificaría que los resultados y las sumas siguen siendo correctos.
